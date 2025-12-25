@@ -1,0 +1,17 @@
+name: d3d_engine
+description: A sample command-line application.
+version: 1.0.0
+# repository: https://github.com/my_org/my_repo
+
+environment:
+  sdk: ^3.10.1
+
+# Add regular dependencies here.
+dependencies:
+  args: ^2.7.0
+  path: ^1.9.0
+  vm_service: ^15.0.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

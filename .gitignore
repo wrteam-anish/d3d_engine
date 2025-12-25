@@ -1,0 +1,39 @@
+# Miscellaneous
+.DS_Store
+.atom/
+.idea/
+.vscode/
+*.swp
+*.swo
+*.tmp
+
+# Dart
+.dart_tool/
+.packages
+build/
+# pubspec.lock is usually committed for applications
+
+# Xcode
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+DerivedData/
+xcuserdata/
+*.moved-aside
+*.log
+macos/build/
+*.os_cache
+*.os_artifacts
+**/*.xcodeproj/project.xcworkspace
+**/*.xcodeproj/xcuserdata
+
+# Flutter/Dart specific in macOS
+macos/Flutter/ephemeral/
+
+# Local logs
+*.log
+/tmp/
+*.profraw

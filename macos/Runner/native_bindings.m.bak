@@ -1,0 +1,37 @@
+#import "native_bindings.h"
+#import "Runner-Swift.h"
+#import <Foundation/Foundation.h>
+
+void native_clear_color(float r, float g, float b, float a) {
+    [RendererBridge clearColorWithR:r g:g b:b a:a];
+}
+
+void native_draw_triangle(float* vertices, int vertex_count, float* colors, int color_count) {
+    if (!vertices || !colors) {
+        return;
+    }
+
+    NSMutableArray<NSNumber *> *vertexArray = [NSMutableArray array];
+    for (int i = 0; i < vertex_count; i++) {
+        [vertexArray addObject:@(vertices[i])];
+    }
+
+    NSMutableArray<NSNumber *> *colorArray = [NSMutableArray array];
+    for (int i = 0; i < color_count; i++) {
+        [colorArray addObject:@(colors[i])];
+    }
+
+    [RendererBridge drawTriangleWithVertices:vertexArray colors:colorArray];
+}
+
+void native_present(void) {
+    [RendererBridge present];
+}
+
+void native_init_renderer(void* metal_view) {
+    // Renderer is initialized when MetalView is created
+}
+
+void native_cleanup_renderer(void) {
+    [RendererBridge setRenderer:nil];
+}
