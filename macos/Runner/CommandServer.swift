@@ -8,7 +8,9 @@ class CommandServer {
     // Delegate to handle partial commands
     private var buffer = ""
     
-    init(port: UInt16 = 8080) {
+    static let shared = CommandServer()
+    
+    private init(port: UInt16 = 8080) {
         let params = NWParameters.tcp
         
         do {
@@ -31,6 +33,22 @@ class CommandServer {
         connections.append(connection)
         connection.start(queue: .main)
         receive(on: connection)
+    }
+    
+    func sendEvent(_ data: [String: Any]) {
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: data),
+              let jsonString = String(data: jsonData, encoding: .utf8) else { return }
+        
+        let message = jsonString + "\n"
+        let content = message.data(using: .utf8)
+        
+        for connection in connections {
+            connection.send(content: content, completion: .contentProcessed { error in
+                if let error = error {
+                    Logger.log("Send error: \(error)")
+                }
+            })
+        }
     }
     
     private func receive(on connection: NWConnection) {
@@ -87,8 +105,6 @@ class CommandServer {
                let method = json["method"] as? String,
                let args = json["args"] as? [String: Any] {
                 
-                // Logger.log("Command: \(method)")
-                
                 switch method {
                 case "clearColor":
                     if let r = args["r"] as? Double,
@@ -97,13 +113,64 @@ class CommandServer {
                        let a = args["a"] as? Double {
                         RendererBridge.clearColor(r: Float(r), g: Float(g), b: Float(b), a: Float(a))
                     }
+
+                case "setCamera":
+                    if let pos = args["position"] as? [Any],
+                       let lookAt = args["lookAt"] as? [Any],
+                       let up = args["up"] as? [Any],
+                       let fov = args["fov"] as? NSNumber {
+                        
+                        let posFloats = pos.compactMap { ($0 as? NSNumber)?.floatValue }
+                        let lookAtFloats = lookAt.compactMap { ($0 as? NSNumber)?.floatValue }
+                        let upFloats = up.compactMap { ($0 as? NSNumber)?.floatValue }
+                        
+                        if posFloats.count >= 3 && lookAtFloats.count >= 3 && upFloats.count >= 3 {
+                            RendererBridge.setCamera(
+                                pos: posFloats,
+                                lookAt: lookAtFloats,
+                                up: upFloats,
+                                fov: fov.floatValue
+                            )
+                        }
+                    }
+
+                    case "setSun":
+                    if let pos = args["position"] as? [Any],
+                       let color = args["color"] as? [Any],
+                       let intensity = args["intensity"] as? NSNumber {
+                        
+                        let posFloats = pos.compactMap { ($0 as? NSNumber)?.floatValue }
+                        let colorFloats = color.compactMap { ($0 as? NSNumber)?.floatValue }
+                        
+                        if posFloats.count >= 3 && colorFloats.count >= 4 {
+                            RendererBridge.setSun(
+                                pos: posFloats,
+                                color: colorFloats,
+                                intensity: intensity.floatValue
+                            )
+                        }
+                    }
+                    
+                case "setMouseLock":
+                    if let locked = args["locked"] as? Bool {
+                        RendererBridge.setMouseLock(locked)
+                    }
                     
                 case "drawTriangle":
-                    if let vertices = args["vertices"] as? [Double],
-                       let colors = args["colors"] as? [Double] {
-                        let vertexNums = vertices.map { NSNumber(value: $0) }
-                        let colorNums = colors.map { NSNumber(value: $0) }
-                        RendererBridge.drawTriangle(vertices: vertexNums, colors: colorNums)
+                    // Handle [Any] to support mixed Int/Double in JSON arrays
+                    if let vertices = args["vertices"] as? [Any],
+                       let colors = args["colors"] as? [Any] {
+                        
+                        let vertexNums = vertices.compactMap { $0 as? NSNumber }
+                        let colorNums = colors.compactMap { $0 as? NSNumber }
+                        
+                        // Optional normals
+                        let normals = args["normals"] as? [Any] ?? []
+                        let normalNums = normals.compactMap { $0 as? NSNumber }
+                        
+                        if vertexNums.count == vertices.count && colorNums.count == colors.count {
+                             RendererBridge.drawTriangle(vertices: vertexNums, normals: normalNums, colors: colorNums)
+                        }
                     }
                     
                 case "present":

@@ -4,6 +4,11 @@ import 'package:args/args.dart';
 import 'package:vm_service/vm_service.dart';
 import 'package:vm_service/vm_service_io.dart';
 
+Process? _process;
+String? _targetFile;
+VmService? _serviceClient;
+String? _isolateId;
+
 void main(List<String> arguments) async {
   final parser = ArgParser();
   parser.addCommand('run');
@@ -22,7 +27,7 @@ void main(List<String> arguments) async {
     exit(1);
   }
 
-  final targetFile = results.command!.rest.isNotEmpty 
+  _targetFile = results.command!.rest.isNotEmpty 
       ? results.command!.rest.first 
       : 'bin/d3d_engine.dart';
 
@@ -40,28 +45,8 @@ void main(List<String> arguments) async {
     exit(1);
   }
 
-  // 2. Run the Dart code with VM Service enabled
-  print('Running $targetFile with Hot Reload support...');
-  final process = await Process.start(
-    'dart',
-    ['run', '--enable-vm-service=0', targetFile],
-    mode: ProcessStartMode.detachedWithStdio,
-  );
-
-  // Capture stdout/stderr
-  process.stdout.transform(utf8.decoder).listen((data) {
-    stdout.write(data); // Forward to CLI stdout
-    
-    // Detect VM Service URI
-    if (data.contains('The Dart VM service is listening on')) {
-      final uri = _extractVmServiceUri(data);
-      if (uri != null) {
-        _connectAndMonitor(uri);
-      }
-    }
-  });
-  
-  process.stderr.transform(utf8.decoder).listen(stderr.write);
+  // 2. Start the Dart process
+  await _startProcess();
 
   print('Press "r" to Hot Reload, "R" to Hot Restart, "q" to quit.');
   
@@ -77,14 +62,51 @@ void main(List<String> arguments) async {
       print('Performing Hot Reload...');
       await _hotReload();
     } else if (char == 'R') {
-      print('Performing Hot Restart (not fully implemented)...');
-      await _hotReload(); // Just reload for now
+      print('Performing Hot Restart...');
+      await _hotRestart();
     } else if (char == 'q') {
       print('Quitting...');
-      process.kill();
+      _process?.kill();
       exit(0);
     }
   });
+}
+
+Future<void> _startProcess() async {
+  if (_targetFile == null) return;
+  
+  print('Running $_targetFile with Hot Reload support...');
+  _process = await Process.start(
+    'dart',
+    ['run', '--enable-vm-service=0', _targetFile!],
+    mode: ProcessStartMode.detachedWithStdio,
+  );
+
+  // Capture stdout/stderr
+  _process!.stdout.transform(utf8.decoder).listen((data) {
+    stdout.write(data); // Forward to CLI stdout
+    
+    // Detect VM Service URI
+    if (data.contains('The Dart VM service is listening on')) {
+      final uri = _extractVmServiceUri(data);
+      if (uri != null) {
+        _connectAndMonitor(uri);
+      }
+    }
+  });
+  
+  _process!.stderr.transform(utf8.decoder).listen(stderr.write);
+}
+
+Future<void> _hotRestart() async {
+  _serviceClient = null;
+  _isolateId = null;
+  
+  print('Restarting Dart process...');
+  _process?.kill();
+  // Brief pause to ensure socket cleanup if needed
+  await Future.delayed(Duration(milliseconds: 200));
+  await _startProcess();
 }
 
 String? _extractVmServiceUri(String output) {
@@ -109,19 +131,16 @@ String? _extractVmServiceUri(String output) {
   return null;
 }
 
-VmService? _serviceClient;
-String? _isolateId;
-
 Future<void> _connectAndMonitor(String uri) async {
   try {
     _serviceClient = await vmServiceConnectUri(uri);
-    print('Connected to VM Service at $uri');
+    // print('Connected to VM Service at $uri');
     
     final vm = await _serviceClient!.getVM();
     final isolateRef = vm.isolates!.first;
     _isolateId = isolateRef.id;
     
-    print('Ready for Hot Reload.');
+    print('Ready for Hot Reload/Restart.');
   } catch (e) {
     print('Failed to connect to VM Service: $e');
   }

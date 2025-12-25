@@ -1,0 +1,21 @@
+main(){
+var app = Velvet(window:Window(600,500,'Title'), mode:.perspective);
+app.createCamera(position:Vector3(0,0,5), lookAt:Vector3(0,0,0), up:Vector3(0,1,0), fieldOfView:45.0);
+
+app.createSun( position:Vector3(0,0,5), color:Color(1,1,1,1), intensity:1.0, radius:1.0);
+
+var cube=app.cube(position:Vector3(0,0,0), color:Color(1,0,0,1),size:1.0,);
+
+app.run(loop:(dt){
+
+cube.rotation+=Vector3(0.3*dt,0.3*dt,0.3*dt);
+
+
+
+
+});
+
+
+
+
+}

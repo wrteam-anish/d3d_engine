@@ -25,7 +25,6 @@ class Logger {
 // @main - disabled, using main.swift instead
 class AppDelegate: NSObject, NSApplicationDelegate {
     var window: AppWindow?
-    var server: CommandServer?
 
     override init() {
         super.init()
@@ -44,15 +43,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window = AppWindow()
         Logger.log("Window created: \(window != nil)")
 
-        // Start Command Server
+        // Initialize Command Server
         Logger.log("Starting Command Server...")
-        server = CommandServer()
+        _ = CommandServer.shared
         Logger.log("Server started")
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         Logger.log("App terminating...")
-        server?.stop()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
